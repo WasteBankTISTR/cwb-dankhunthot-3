@@ -936,7 +936,7 @@
 // 🔧 วาง URL /exec ของคุณตรงนี้ (เส้นเดียวกับที่ใช้ทดสอบใน test.html)
 // 🔧 [ARCH] ผู้ใช้ → GitHub Pages → Cloudflare Worker → Apps Script → Google Sheets
 //   ห้ามใส่ URL ของ script.google.com ที่บรรทัดนี้ (Worker เป็นตัวเดียวที่คุยกับ Apps Script)
-var API_URL = "https://cwb-dankhunthot-3-api.wastebank-hub.workers.dev/";   // ⚠️ TEMPLATE: แก้ก่อน push
+var API_URL = "https://cwb-dankhunthot-3-api.wastebank-hub.workers.dev/";   // ค่าประจำไซต์ — ใส่แล้ว (ด่านขุนทด หมู่ที่ 3)
 
 // [UI-VER] ⭐ เลขเวอร์ชันของ "หน้าเว็บ" — ต้องเดินเลขทุกครั้งที่แก้ index.html
 //   ทำไมต้องมี: .cfg-version ที่แสดงใต้ฟอร์ม login เอาค่ามาจาก CONFIG.VERSION ของ backend
@@ -944,7 +944,7 @@ var API_URL = "https://cwb-dankhunthot-3-api.wastebank-hub.workers.dev/";   // �
 //   = ดูจากหน้าเว็บแล้วเชื่อว่าอัปเดตแล้ว ทั้งที่ไม่ใช่ (เดโมโชว์ v2.7.0 อยู่หลายวันโดยที่
 //   UI ยังเป็นฉบับก่อน v2.6.38 ไม่มีปุ่มลืมรหัสผ่าน — ไม่มีอะไรบนจอบอกได้เลย)
 //   ถ้าตรงกับ backend จะไม่แสดงอะไรเพิ่ม หน้าตาเหมือนเดิมทุกอย่าง
-var UI_VERSION = "2.7.6";
+var UI_VERSION = "2.7.7";
 // [v2.6.11 H-1] ทุกไซต์ (CWB-*) อยู่บน origin เดียวกันคือ wastebanktistr.github.io → localStorage แชร์กันหมด
 //   คีย์คงที่ทำให้ session/username ข้ามไซต์ทับกัน (ล็อกอินไซต์ A แล้วเปิดไซต์ B ได้ token ผิดตัว → เด้งวน)
 //   แยกคีย์ด้วยรหัส deployment ท้าย API_URL — regression จาก rollback v2.4.2 (fix เดิมอยู่ใน v2.5.x)
@@ -1659,6 +1659,11 @@ function dsRender(d) {
     html += '</div>';
   });
   html += '<div style="background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border-radius:13px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center"><div>รวมทั้งหมด<div style="font-size:12px;opacity:.85">' + d.grand.members + ' คน · ' + d.grand.items + ' รายการ</div></div><div style="text-align:right">' + (_hideVal ? '<div style="font-size:20px;font-weight:bold">' + (d.grand.weight || 0).toFixed(2) + ' กก.</div>' : '<div style="font-size:20px;font-weight:bold">฿' + (d.grand.amount || 0).toFixed(2) + '</div><div style="font-size:13px;opacity:.9">' + (d.grand.weight || 0).toFixed(2) + ' กก.</div>') + '</div></div>';
+  // [v2.7.7 F-20] รายการที่ถูกยกเลิก/แก้ไข ไม่นับในยอดรวมแล้ว แต่ต้องบอกให้เห็น
+  //   ไม่งั้นเจ้าหน้าที่ที่จำได้ว่า "วันนี้มีคนมาฝากแล้วยกเลิก" จะงงว่าทำไมไม่มีในใบ
+  if (d.voided && d.voided.count > 0) {
+    html += '<div style="margin-top:8px;font-size:12px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:8px 12px">* ไม่นับในยอดรวม: รายการที่ถูกยกเลิก/แก้ไข ' + d.voided.count + ' รายการ' + (_hideVal ? '' : ' (฿' + (d.voided.amount || 0).toFixed(2) + ')') + '</div>';
+  }
   document.getElementById('dsContent').innerHTML = html;
 }
 function dsToggleCal() {
@@ -1905,6 +1910,10 @@ function wsRender(d) {
     html += '</div>';
   });
   html += '<div style="background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;border-radius:13px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center"><div>รวมทั้งหมด<div style="font-size:12px;opacity:.85">' + d.grand.members + ' คน · ' + d.grand.count + ' รายการ</div></div><div style="text-align:right"><div style="font-size:20px;font-weight:bold">' + (_hideVal ? (d.grand.count + ' รายการ') : '฿' + (d.grand.amount || 0).toFixed(2)) + '</div></div></div>';
+  // [v2.7.7 F-20] เดิมแถวกลับรายการถูกนับเป็นเงินจ่ายออกซ้ำ (abs) ทำให้ยอดวันนี้เกินจริง
+  if (d.voided && d.voided.count > 0) {
+    html += '<div style="margin-top:8px;font-size:12px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:8px 12px">* ไม่นับในยอดรวม: รายการที่ถูกยกเลิก ' + d.voided.count + ' รายการ' + (_hideVal ? '' : ' (฿' + (d.voided.amount || 0).toFixed(2) + ')') + '</div>';
+  }
   document.getElementById('wsContent').innerHTML = html;
 }
 function wsToggleCal() {
@@ -2650,9 +2659,20 @@ function searchMemberFor(context, force) {
         (APP._memberNoMap = APP._memberNoMap || {})[String(m.memberId)] = (m.classNo != null ? String(m.classNo) : '');   // [MEMBER_NO] เก็บไว้โชว์ในกรอบ (ไม่ต้องรอ backend ใหม่)
         // [school] โหมดโรงเรียน: ตัดระดับ (เช่น อนุบาล) ออกจากบรรทัดรายละเอียด — ซ้ำกับ "ชั้น" ที่โชว์บนหัวข้ออยู่แล้ว
         var zoneSeg = (typeof PROFILE !== 'undefined' && PROFILE.mode === 'school') ? '' : (' | ' + esc(m.zone));
-        return '<div class="search-result" onclick="selectMemberFor(\'' + context + '\',\'' + esc(m.memberId) + '\')">' +
-          '<div class="list-title">' + esc(m.fullName) + cls + no + '</div>' +
-          '<div class="list-subtitle">' + PROFILE.idLabel + ' ' + esc(m.houseNo) + zoneSeg + (m.balance === null ? '' : (' | ฿' + (m.balance||0).toLocaleString())) + ' | ' + (m.points||0).toLocaleString() + ' แต้ม</div></div>';
+        // [v2.7.7 F-19] ป้าย "ระงับ" — backend ส่ง status มาตั้งนานแล้วแต่หน้าจอทิ้งทั้งหมด
+        //   ทำให้คนที่ถูกระงับดูเหมือนคนปกติเป๊ะ ๆ เจ้าหน้าที่จึงกดฝากแล้วเด้ง error โดยไม่รู้สาเหตุ
+        //   (ค่าว่างถือว่าใช้งาน ให้ตรงกับ MemberService.isActive ฝั่ง server)
+        var _sus = (m.status !== undefined && m.status !== null &&
+                    String(m.status).trim() !== '' && String(m.status).trim() !== 'ใช้งาน');
+        var badge = _sus
+          ? '<span style="font-size:10.5px;font-weight:700;color:#c62828;background:#ffebee;border:1px solid #ffcdd2;border-radius:6px;padding:2px 6px;margin-left:6px;white-space:nowrap">ระงับ</span>'
+          : '';
+        return '<div class="search-result"' + (_sus ? ' style="background:#fffafa"' : '') +
+          ' onclick="selectMemberFor(\'' + context + '\',\'' + esc(m.memberId) + '\')">' +
+          '<div class="list-title">' + esc(m.fullName) + cls + no + badge + '</div>' +
+          '<div class="list-subtitle">' + PROFILE.idLabel + ' ' + esc(m.houseNo) + zoneSeg + (m.balance === null ? '' : (' | ฿' + (m.balance||0).toLocaleString())) + ' | ' + (m.points||0).toLocaleString() + ' แต้ม' +
+          (_sus ? '<br><span style="color:#c62828">ฝาก/บริจาค/แลกของรางวัลไม่ได้ · ถอนเงินคืนได้ตามปกติ</span>' : '') +
+          '</div></div>';
       }).join('');
       var _bnote = (browse && list.length) ? '<div style="padding:8px 14px;color:#999;font-size:12px;text-align:center">แสดง ' + list.length + ' คนแรก · พิมพ์ชื่อ/รหัสเพื่อค้นหาเพิ่มเติม</div>' : '';
       document.getElementById(context + 'SearchResults').innerHTML = (html + _bnote) || (force ? '' : '<div style="padding:14px;color:#999">ไม่พบ' + PROFILE.subjectWord + '</div>');
@@ -4486,7 +4506,7 @@ function loadPricesForUpdate() {
       var isDonReal = !!p.donateOnly;                 // ค่าจริงในชีต — ใช้ตอนบันทึก ห้ามแตะ
       var isDon = _dmOff ? false : isDonReal;         // ค่าที่แสดง — ปิดรับบริจาคแล้วให้ดูเป็นรายการราคาปกติ
       var uwField = (unit !== 'กก.')
-        ? '<input type="text" inputmode="decimal" class="form-input price-uw-input" data-name="' + esc(p.name) + '" value="' + (p.unitWeight || '') + '" placeholder="กก./' + esc(unit) + '" title="น้ำหนัก (กก.) ต่อ 1 ' + esc(unit) + '" style="width:62px;padding:8px"><span style="font-size:11px;color:#999">กก./' + esc(unit) + '</span>'
+        ? '<input type="text" inputmode="decimal" oninput="onlyDecimal(this,3)" class="form-input price-uw-input" data-name="' + esc(p.name) + '" value="' + (p.unitWeight || '') + '" placeholder="กก./' + esc(unit) + '" title="น้ำหนัก (กก.) ต่อ 1 ' + esc(unit) + '" style="width:62px;padding:8px"><span style="font-size:11px;color:#999">กก./' + esc(unit) + '</span>'
         : '';
       var toggle = _dmOff ? '' : ('<div style="display:flex;border:1.5px solid #e0e0e0;border-radius:8px;overflow:hidden">' +
         '<span id="pmP_' + idx + '" onclick="setPriceMode(' + idx + ',\'price\')" style="font-size:10.5px;padding:5px 9px;font-weight:700;cursor:pointer;' + (isDon ? 'color:#888' : 'background:#9C27B0;color:#fff') + '">ราคา</span>' +
@@ -4495,7 +4515,7 @@ function loadPricesForUpdate() {
       html += '<div id="prow_' + idx + '" data-name="' + esc(p.name) + '" data-donate="' + (isDonReal ? '1' : '0') + '" style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f0f0f0;flex-wrap:wrap">' +
         '<span style="flex:1;min-width:80px;font-size:13px">' + esc(p.name) + '</span>' + toggle +
         '<span id="pPrice_' + idx + '" style="display:' + (isDon ? 'none' : 'inline-flex') + ';align-items:center;gap:6px">' +
-          '<input type="text" inputmode="decimal" class="form-input price-edit-input" data-name="' + esc(p.name) + '" value="' + p.price + '" style="width:72px;padding:8px">' +
+          '<input type="text" inputmode="decimal" oninput="onlyDecimal(this,2)" class="form-input price-edit-input" data-name="' + esc(p.name) + '" value="' + p.price + '" style="width:72px;padding:8px">' +
           '<span style="font-size:12px;color:#999">฿/' + esc(unit) + '</span>' + uwField +
         '</span>' +
         '<span id="pDon_' + idx + '" style="display:' + (isDon ? 'inline-flex' : 'none') + ';font-size:11px;color:#c0186f;background:#fdeef6;border:1px solid #f6cfe3;border-radius:8px;padding:6px 9px;font-weight:700">บริจาคเท่านั้น</span>' +
@@ -4521,20 +4541,47 @@ function setPriceMode(idx, mode) {
   D.style.cssText = 'font-size:10.5px;padding:5px 9px;font-weight:700;cursor:pointer;border-left:1.5px solid #e0e0e0;' + (isDon ? 'background:#e91e8c;color:#fff' : 'color:#888');
 }
 function saveMultiplePrices(btn) {
-  var uwMap = {};
+  // [v2.7.7 F-01 ต่อ] เลิก parseFloat ที่ฝั่ง client — บทเรียนสเต็ป 4-2:
+  //   server เข้มแค่ไหนก็ช่วยไม่ได้ ถ้า client แปลงค่าผิดไปแล้วก่อนส่ง
+  //     parseFloat("1,200")||0 = 1      → ราคาผิด 1,200 เท่า โดยไม่มี error
+  //     parseFloat("abc")||0   = 0      → 0 = "ยังไม่ตั้งราคา" การ์ดหายจากหน้าฝากทั้งใบ
+  //     parseFloat("null")||0  = 0      → ราคาถูก mask (view_value ปิด) แล้วกดบันทึก = ล้างราคาทั้งไซต์
+  //   → ส่ง "ข้อความในช่องจริง" ไปให้ validateMoney ที่ server เป็นผู้ตัดสินชั้นสุดท้าย
+  //   → ค่าที่ผิดรูปแบบ "ปฏิเสธ" ไม่ปัดให้เงียบ ๆ (นโยบายเดียวกับ validateNumStrict)
+  var norm = function(el) {
+    var v = String(el.value || '').trim();
+    if (v.slice(-1) === '.') v = v.slice(0, -1);   // "3." → "3" ให้ตรงกับที่ server รับ
+    return v;
+  };
+  var bad = [], uwMap = {};
   document.querySelectorAll('.price-uw-input').forEach(function(u) {
-    if (u.value !== '') uwMap[u.getAttribute('data-name')] = parseFloat(u.value) || 0;
+    u.style.borderColor = '';
+    var v = norm(u);
+    if (v === '') return;                          // เว้นว่าง = ไม่แก้คอลัมน์นี้ (เหมือนเดิม)
+    if (!/^\d+(\.\d{1,3})?$/.test(v)) { bad.push(u.getAttribute('data-name') + ' (กก./หน่วย)'); u.style.borderColor = '#f44336'; return; }
+    uwMap[u.getAttribute('data-name')] = v;
   });
   var donMap = {};
   document.querySelectorAll('[data-donate]').forEach(function(row) { donMap[row.getAttribute('data-name')] = row.getAttribute('data-donate') === '1'; });
   var inputs = document.querySelectorAll('.price-edit-input');
   var updates = [];
   inputs.forEach(function(inp) {
+    inp.style.borderColor = '';
     var name = inp.getAttribute('data-name');
-    var u = { wasteName: name, price: parseFloat(inp.value) || 0, donateOnly: !!donMap[name] };
+    var v = norm(inp);
+    if (!/^\d+(\.\d{1,2})?$/.test(v)) { bad.push(name); inp.style.borderColor = '#f44336'; return; }
+    var u = { wasteName: name, price: v, donateOnly: !!donMap[name] };
     if (uwMap[name] !== undefined) u.unitWeight = uwMap[name];
     updates.push(u);
   });
+  // ⚠️ มีช่องไหนผิดก็ไม่ส่งอะไรเลย — ให้ตรงกับ server ที่ตรวจครบทุกแถวก่อนเขียน
+  if (bad.length) {
+    showToast('ตัวเลขไม่ถูกต้อง ' + bad.length + ' ช่อง (กรอบแดง): ' +
+              bad.slice(0, 3).join(', ') + (bad.length > 3 ? ' …' : '') +
+              ' — ยังไม่บันทึกอะไรเลย', 'error');
+    return;
+  }
+  if (!updates.length) { showToast('ไม่มีรายการที่ต้องบันทึก', 'error'); return; }
   btn.disabled = true;
   callServer('updateMultiplePrices', { updates: updates }, function(r) {
     setTimeout(function() { btn.disabled = false; }, 30000);
