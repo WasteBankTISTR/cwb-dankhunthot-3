@@ -218,6 +218,10 @@
     .dep-key{background:#f1f3f5;border-radius:13px;padding:15px;text-align:center;font-size:21px;font-weight:600;color:var(--text);cursor:pointer;user-select:none}
     .dep-key:active{background:#dee2e6}
     .dep-key.add{background:var(--primary);color:#fff;grid-column:span 3;font-size:16px;font-weight:700;margin-top:2px}
+    /* [v2.7.8 F-26] ปุ่ม "บวกเพิ่มจากของเดิม" — เต็มแถว ไม่แทรกในแป้นตัวเลข
+       เพราะผู้ปฏิบัติงานจำตำแหน่งตัวเลขไว้แล้ว ขยับผังตัวเลขจะกดผิดตอนยืนหน้าตาชั่ง */
+    .dep-key.plus{grid-column:span 3;font-size:15px;font-weight:700;background:#fff;border:2px dashed var(--primary);color:var(--primary);padding:11px}
+    .dep-key.plus.on{background:var(--primary);color:#fff;border-style:solid}
   /* [v2.6.31 U1] หน้าถอนเงิน — หัวข้อบอกลำดับ คำใบ้ และกล่องคำนวณ */
 .wd-step{display:flex;align-items:center;font-size:13px;font-weight:700;margin-bottom:9px;color:#33691e}
 .wd-step-no{display:inline-flex;width:20px;height:20px;border-radius:50%;background:#2e7d32;color:#fff;font-size:12px;font-weight:700;align-items:center;justify-content:center;margin-right:7px;flex:0 0 20px}
@@ -944,7 +948,7 @@ var API_URL = "https://cwb-dankhunthot-3-api.wastebank-hub.workers.dev/";   // �
 //   = ดูจากหน้าเว็บแล้วเชื่อว่าอัปเดตแล้ว ทั้งที่ไม่ใช่ (เดโมโชว์ v2.7.0 อยู่หลายวันโดยที่
 //   UI ยังเป็นฉบับก่อน v2.6.38 ไม่มีปุ่มลืมรหัสผ่าน — ไม่มีอะไรบนจอบอกได้เลย)
 //   ถ้าตรงกับ backend จะไม่แสดงอะไรเพิ่ม หน้าตาเหมือนเดิมทุกอย่าง
-var UI_VERSION = "2.7.7";
+var UI_VERSION = "2.7.8";
 // [v2.6.11 H-1] ทุกไซต์ (CWB-*) อยู่บน origin เดียวกันคือ wastebanktistr.github.io → localStorage แชร์กันหมด
 //   คีย์คงที่ทำให้ session/username ข้ามไซต์ทับกัน (ล็อกอินไซต์ A แล้วเปิดไซต์ B ได้ token ผิดตัว → เด้งวน)
 //   แยกคีย์ด้วยรหัส deployment ท้าย API_URL — regression จาก rollback v2.4.2 (fix เดิมอยู่ใน v2.5.x)
@@ -3358,6 +3362,12 @@ function openDepKeypad(code) {
   var unit = String(p.unit || 'กก.'), uw = parseFloat(p.unitWeight) || 0;
   APP.depUnitBased = (unit !== 'กก.' && uw > 0);
   APP.depUnit = unit; APP.depUW = uw;
+  // [v2.7.8 F-26] เก็บ "ค่าที่อยู่ในตะกร้าแล้ว" ไว้เป็นฐานของการบวกเพิ่ม
+  //   ค่าเริ่มต้นยังเป็นโหมดแทนที่เหมือนเดิมทุกประการ — ปุ่ม ➕ เป็นทางเลือก ไม่ใช่ค่าปริยาย
+  //   (เปลี่ยนค่าปริยายเป็น "บวก" จะทำให้คนที่เคยแก้ตัวเลขผิดกลายเป็นบวกซ้ำโดยไม่รู้ตัว)
+  APP.depBaseW  = inCart ? (parseFloat(inCart.weight) || 0) : 0;
+  APP.depBaseQ  = inCart ? (parseFloat(inCart.qty) || 0) : 0;
+  APP.depAddMode = false;
   APP.depBufW = inCart ? String(inCart.weight) : '';
   APP.depBufQ = inCart ? String(inCart.qty) : '';
   APP.depFocus = APP.depUnitBased ? 'q' : 'w';
@@ -3410,14 +3420,16 @@ function setDepKind(k) {
 
 function renderDepFields() {
   var p = APP.depEdit, price = parseFloat(p.price) || 0, html = '';
+  // [v2.7.8 F-26] ต่อท้ายป้ายกำกับให้เห็นโหมดจากหางตา ไม่ต้องอ่านปุ่มด้านล่าง
+  var _add = APP.depAddMode ? ' · เดิม + ใหม่' : '';
   // [v2.2.0] เพิ่มเงื่อนไข price !== null — ไม่มีสิทธิ์ view_value จะไม่มีช่องราคาและช่องเป็นเงิน
   var showPrice = (APP.depKind !== 'donate') && (p.price !== null);
   if (APP.depUnitBased) {
-    html += '<div class="dep-fld ' + (APP.depFocus === 'q' ? 'act' : '') + '" onclick="depFocusField(\'q\')"><div class="fl">จำนวน (' + esc(APP.depUnit) + ')</div><div class="fv"><span id="depFvQ">0</span></div></div>';
-    html += '<div class="dep-fld ' + (APP.depFocus === 'w' ? 'act' : '') + '" onclick="depFocusField(\'w\')"><div class="fl">น้ำหนัก</div><div class="fv"><span id="depFvW">0</span><span class="u">กก.</span></div></div>';
+    html += '<div class="dep-fld ' + (APP.depFocus === 'q' ? 'act' : '') + '" onclick="depFocusField(\'q\')"><div class="fl">จำนวน (' + esc(APP.depUnit) + ')' + _add + '</div><div class="fv"><span id="depFvQ">0</span></div></div>';
+    html += '<div class="dep-fld ' + (APP.depFocus === 'w' ? 'act' : '') + '" onclick="depFocusField(\'w\')"><div class="fl">น้ำหนัก' + _add + '</div><div class="fv"><span id="depFvW">0</span><span class="u">กก.</span></div></div>';
     if (showPrice) html += '<div class="dep-fld ro"><div class="fl">ราคา/' + esc(APP.depUnit) + '</div><div class="fv">' + price + '<span class="u">฿</span></div></div>';
   } else {
-    html += '<div class="dep-fld ' + (APP.depFocus === 'w' ? 'act' : '') + '" onclick="depFocusField(\'w\')"><div class="fl">น้ำหนัก</div><div class="fv"><span id="depFvW">0</span><span class="u">กก.</span></div></div>';
+    html += '<div class="dep-fld ' + (APP.depFocus === 'w' ? 'act' : '') + '" onclick="depFocusField(\'w\')"><div class="fl">น้ำหนัก' + _add + '</div><div class="fv"><span id="depFvW">0</span><span class="u">กก.</span></div></div>';
     if (showPrice) html += '<div class="dep-fld ro"><div class="fl">ราคา/กก. (ล็อกจากชีต)</div><div class="fv">' + price + '<span class="u">฿</span></div></div>';
   }
   document.getElementById('depFields').innerHTML = html;
@@ -3425,9 +3437,32 @@ function renderDepFields() {
 function depFocusField(f) { APP.depFocus = f; renderDepFields(); updateDepKeypad(); }
 function renderDepKeys() {
   var ks = ['1','2','3','4','5','6','7','8','9','.','0','del'];
-  document.getElementById('depKeys').innerHTML =
-    ks.map(function(k) { return '<div class="dep-key" onclick="depPress(\'' + k + '\')">' + (k === 'del' ? '⌫' : k) + '</div>'; }).join('') +
-    '<div class="dep-key add" onclick="addDepCartItem()">เพิ่มลงตะกร้า</div>';
+  var html = ks.map(function(k) { return '<div class="dep-key" onclick="depPress(\'' + k + '\')">' + (k === 'del' ? '⌫' : k) + '</div>'; }).join('');
+  // [v2.7.8 F-26] ปุ่มบวกเพิ่ม โผล่เฉพาะเมื่อประเภทนี้อยู่ในตะกร้าแล้ว (ไม่มีของเดิม = ไม่มีอะไรให้บวก)
+  var unitW = APP.depUnitBased ? esc(APP.depUnit) : 'กก.';
+  if (APP.depBaseW > 0) {
+    var baseShow = APP.depUnitBased ? APP.depBaseQ : APP.depBaseW;
+    html += '<div class="dep-key plus' + (APP.depAddMode ? ' on' : '') + '" onclick="depToggleAdd()">' +
+            (APP.depAddMode ? '✔️ กำลังบวกเพิ่มจาก ' + baseShow + ' ' + unitW + ' (กดเพื่อยกเลิก)'
+                            : '➕ บวกเพิ่มจากของเดิม ' + baseShow + ' ' + unitW) + '</div>';
+  }
+  var eff = APP.depUnitBased ? depEffQ() : depEffW();
+  html += '<div class="dep-key add" onclick="addDepCartItem()">' +
+          (APP.depAddMode ? 'บวกเข้าตะกร้า รวม ' + eff + ' ' + unitW : 'เพิ่มลงตะกร้า') + '</div>';
+  document.getElementById('depKeys').innerHTML = html;
+}
+// [v2.7.8 F-26] ค่า "ที่จะบันทึกจริง" = ฐานในตะกร้า + ที่เพิ่งพิมพ์ (เฉพาะโหมดบวก)
+//   ทุกที่ที่ตัดสินใจด้วยตัวเลขต้องเรียกผ่านสองตัวนี้ ห้ามอ่าน depBufW ตรง ๆ
+//   ไม่งั้นจอแสดงผลรวมแต่บันทึกเฉพาะตัวที่พิมพ์ = เงินกับคลังหายเงียบ ๆ
+function depEffW() { return APP.depAddMode ? Math.round(((APP.depBaseW || 0) + depNumW()) * 100) / 100 : depNumW(); }
+function depEffQ() { return APP.depAddMode ? Math.round(((APP.depBaseQ || 0) + depNumQ()) * 100) / 100 : depNumQ(); }
+function depToggleAdd() {
+  if (!(APP.depBaseW > 0)) { showToast('ประเภทนี้ยังไม่มีในตะกร้า — ใส่น้ำหนักแล้วกดเพิ่มลงตะกร้าได้เลย', 'error'); return; }
+  APP.depAddMode = !APP.depAddMode;
+  // เข้าโหมดบวก = ล้างช่องให้ว่าง (ฐานอยู่ในป้ายกำกับแล้ว) · ออกจากโหมด = คืนค่าเดิมกลับมาให้แก้ทับ
+  APP.depBufW = APP.depAddMode ? '' : String(APP.depBaseW || '');
+  APP.depBufQ = APP.depAddMode ? '' : String(APP.depBaseQ || '');
+  renderDepFields(); renderDepKeys(); updateDepKeypad();
 }
 function depNumW() { var v = parseFloat(APP.depBufW); return isNaN(v) ? 0 : v; }
 function depNumQ() { var v = parseFloat(APP.depBufQ); return isNaN(v) ? 0 : v; }
@@ -3448,9 +3483,16 @@ function depPress(k) {
 }
 function updateDepKeypad() {
   var p = APP.depEdit, price = parseFloat(p.price) || 0;
-  var w = depNumW(), q = depNumQ();
-  var elW = document.getElementById('depFvW'); if (elW) elW.textContent = APP.depBufW === '' ? '0' : APP.depBufW;
-  var elQ = document.getElementById('depFvQ'); if (elQ) elQ.textContent = APP.depBufQ === '' ? '0' : APP.depBufQ;
+  // [v2.7.8 F-26] ทุกตัวเลขที่โชว์และคำนวณ ใช้ค่าที่จะบันทึกจริง (รวมฐานแล้วถ้าอยู่ในโหมดบวก)
+  var w = depEffW(), q = depEffQ();
+  // ช่องกรอกแสดงเป็น "5 + 3 = 8" ให้เห็นทั้งของเดิม ของใหม่ และผลรวม พร้อมกันในบรรทัดเดียว
+  function _fv(buf, base, eff) {
+    if (!APP.depAddMode) return buf === '' ? '0' : buf;
+    return (base || 0) + ' + ' + (buf === '' ? '0' : buf) + ' = ' + eff;
+  }
+  var elW = document.getElementById('depFvW'); if (elW) elW.textContent = _fv(APP.depBufW, APP.depBaseW, w);
+  var elQ = document.getElementById('depFvQ'); if (elQ) elQ.textContent = _fv(APP.depBufQ, APP.depBaseQ, q);
+  renderDepKeys();   // ป้ายบนปุ่มบันทึกต้องเดินตามตัวเลขที่พิมพ์
   if (APP.depKind === 'donate') {
     document.getElementById('depKAmt').textContent = '❤️ บริจาค';
     document.getElementById('depKCo2').textContent = '';
@@ -3469,7 +3511,8 @@ function updateDepKeypad() {
 function addDepCartItem() {
   var p = APP.depEdit; if (!p) return;
   var price = parseFloat(p.price) || 0;
-  var w = depNumW(), q = APP.depUnitBased ? depNumQ() : depNumW();
+  // [v2.7.8 F-26] โหมดบวก = ฐานในตะกร้า + ที่เพิ่งพิมพ์ · โหมดปกติ = ค่าที่พิมพ์ล้วน (พฤติกรรมเดิม)
+  var w = depEffW(), q = APP.depUnitBased ? depEffQ() : depEffW();
   if (APP.depUnitBased && w <= 0 && q > 0) w = Math.round(q * APP.depUW * 100) / 100;   // เติมน้ำหนักจากจำนวนถ้ายังว่าง
   var idx = -1;
   for (var i = 0; i < APP.depositCart.length; i++) { if (APP.depositCart[i].code === p.code) { idx = i; break; } }
